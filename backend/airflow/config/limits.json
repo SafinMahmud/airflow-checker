@@ -1,0 +1,11 @@
+{
+  "note": "My own assumptions, not from any standard. Change them here, nowhere else.",
+  "max_density_ratio": 4.0,
+  "min_density_ratio": 0.1,
+  "min_people_for_density_check": 3,
+  "max_design_to_required_ratio": 5.0,
+  "comparison_tolerance_cfm": 0.5,
+  "default_ez": 1.0,
+  "min_ez": 0.5,
+  "max_ez": 1.5
+}

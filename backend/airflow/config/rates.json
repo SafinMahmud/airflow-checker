@@ -1,0 +1,17 @@
+{
+  "standard": "ASHRAE 62.1 Ventilation Rate Procedure",
+  "edition": "NOT YET CONFIRMED",
+  "verified": false,
+  "note": "Values must be checked by a person against the named edition. Then set edition and verified.",
+  "units": {"per_person": "cfm/person", "per_area": "cfm/ft2", "typical_density": "people/1000 ft2"},
+  "room_types": {
+    "office":       {"per_person": 5,   "per_area": 0.06, "typical_density": 5,  "aliases": ["office space", "open office", "private office"]},
+    "conference":   {"per_person": 5,   "per_area": 0.06, "typical_density": 50, "aliases": ["conference room", "meeting", "meeting room", "conf. rm"]},
+    "classroom":    {"per_person": 10,  "per_area": 0.12, "typical_density": 35, "aliases": ["class room", "classroom (age 9+)"]},
+    "lecture":      {"per_person": 7.5, "per_area": 0.06, "typical_density": 65, "aliases": ["lecture classroom", "lecture room"]},
+    "computer lab": {"per_person": 10,  "per_area": 0.12, "typical_density": 25, "aliases": ["comp lab", "computer room"]},
+    "reception":    {"per_person": 5,   "per_area": 0.06, "typical_density": 30, "aliases": ["reception area"]},
+    "lobby":        {"per_person": 5,   "per_area": 0.06, "typical_density": 10, "aliases": ["main lobby", "entry lobby"]},
+    "corridor":     {"per_person": 0,   "per_area": 0.06, "typical_density": 0,  "aliases": ["hallway", "corr."]}
+  }
+}
