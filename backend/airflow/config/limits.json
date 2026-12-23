@@ -5,6 +5,8 @@
   "min_people_for_density_check": 3,
   "max_design_to_required_ratio": 5.0,
   "comparison_tolerance_cfm": 0.5,
+  "unit_slip_tolerance": 0.01,
+  "change_tolerance": 0.5,
   "default_ez": 1.0,
   "min_ez": 0.5,
   "max_ez": 1.5

@@ -4,13 +4,13 @@ from dataclasses import replace
 from .calculation import required_airflow
 from .checks import blocking_problems, suspicious_inputs
 from .config import find_rate, limits, rates_info
-from .models import Result, Room, Status
+from .models import Reason, Result, Room, Status
 
 
-def evaluate(room: Room) -> Result:
+def evaluate(room: Room, history_reasons: list[Reason] = ()) -> Result:
     rate = find_rate(room.room_type)
     blockers = blocking_problems(room, rate)
-    reasons = room.import_reasons + blockers
+    reasons = [*room.import_reasons, *history_reasons, *blockers]
 
     assumptions = []
     if not rates_info()["verified"]:

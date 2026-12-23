@@ -6,10 +6,14 @@ Nothing is silently fixed. Every guess or problem becomes an Issue with its Exce
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
+from itertools import islice
 from pathlib import Path
+from typing import BinaryIO
+from zipfile import BadZipFile, ZipFile
 
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
+from openpyxl.utils.exceptions import InvalidFileException
 
 from .config import find_rate
 from .models import Reason, Room, Source
@@ -33,6 +37,8 @@ UNITS = {
     "cfm": "cfm", "l/s": "L/s", "lps": "L/s",
 }
 ALLOWED_UNITS = {"area": ("ft2", "m2"), "design": ("cfm", "L/s")}
+MAX_ROWS = 20_000
+MAX_UNZIPPED_BYTES = 100_000_000
 NUMBER = re.compile(r"^(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(.*)$")
 
 
@@ -111,12 +117,26 @@ def _room_number(raw) -> str:
     return _text(raw)
 
 
-def import_schedule(path: str | Path, mapping: dict[str, str] | None = None) -> ImportResult:
-    workbook = load_workbook(path, read_only=True, data_only=True)
+def _load_rows(file) -> list[tuple]:
+    """Accepts a path or an open file. Limits protect the server from huge or fake files."""
     try:
-        rows = list(workbook.worksheets[0].iter_rows(values_only=True))
+        with ZipFile(file) as archive:           # an .xlsx is a zip file inside
+            if sum(entry.file_size for entry in archive.infolist()) > MAX_UNZIPPED_BYTES:
+                raise ImportFailed("The file is too large once unzipped.")
+        workbook = load_workbook(file, read_only=True, data_only=True)
+    except (BadZipFile, InvalidFileException, KeyError, ValueError) as error:
+        raise ImportFailed("This is not a readable .xlsx file.") from error
+    try:
+        rows = list(islice(workbook.worksheets[0].iter_rows(values_only=True), MAX_ROWS + 1))
     finally:
         workbook.close()
+    if len(rows) > MAX_ROWS:
+        raise ImportFailed(f"The sheet has more than {MAX_ROWS:,} rows.")
+    return rows
+
+
+def import_schedule(file: str | Path | BinaryIO, mapping: dict[str, str] | None = None) -> ImportResult:
+    rows = _load_rows(file)
 
     header_index, columns, units = _find_header(rows, mapping or {})
     issues: list[Issue] = []

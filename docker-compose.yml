@@ -1,0 +1,20 @@
+# Local use only. Port 5433 avoids clashing with a PostgreSQL you may already run.
+services:
+  db:
+    image: postgres:17
+    environment: {POSTGRES_USER: airflow, POSTGRES_PASSWORD: airflow, POSTGRES_DB: airflow}
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["dbdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 2s
+      retries: 20
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://airflow:airflow@db:5432/airflow
+      ALLOW_SAVING: "true"
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on: {db: {condition: service_healthy}}
+volumes:
+  dbdata:
