@@ -1,10 +1,13 @@
 # Airflow revision checker
 
+**Live demo: https://airflow-checker.vercel.app**
+(Free hosting: if nobody has used it recently, the first load takes about a minute.)
+
 Reads room ventilation schedules from Excel and answers, for every room: does it get enough
 outdoor air, what changed since the last revision, and can the answer be trusted?
 **All building data here is synthetic. Not for design use.**
 
-Status: stages 1 to 4 of 5. Speed tuning and deployment come next.
+To try it: press Fail, search for room 1015 and click it. The panel explains why that room is short of air.
 
 ## Run it
 
