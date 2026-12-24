@@ -108,3 +108,50 @@ def test_bad_requests(client):
     assert client.get("/api/compare?old=1&new=1").status_code == 400
     assert client.get("/api/compare?old=1&new=2").status_code == 404
     assert client.get("/api/records/999").status_code == 404
+
+
+def override(client, record_id, **changes):
+    return client.post("/api/overrides", json={"record_id": record_id, "decision": "pass", "author": "S. Mahmud",
+                                               "reason": "Measured on site, area is right.", **changes})
+
+
+def test_override_keeps_the_tools_answer_and_what_the_engineer_saw(client):
+    upload(client, [("101", "Office", 500, 3, 20)], "A")
+    record = client.get("/api/records").json()[0]
+    assert override(client, record["id"]).status_code == 201
+    saved = client.get("/api/overrides").json()[0]
+    assert (saved["decision"], saved["tool_status"], saved["inputs"]["people"]) == ("pass", "fail", 3)
+    assert client.get("/api/records").json()[0]["status"] == "fail"
+
+
+def test_only_the_newest_override_counts(client):
+    upload(client, [("101", "Office", 500, 3, 20)], "A")
+    record_id = client.get("/api/records").json()[0]["id"]
+    override(client, record_id)
+    override(client, record_id, decision="withdrawn", reason="Changed my mind on this.")
+    assert [o["decision"] for o in client.get("/api/overrides").json()] == ["withdrawn"]
+
+
+def test_override_is_refused_without_a_real_reason_or_on_a_duplicate(client):
+    upload(client, NEW, "A")
+    ids = {r["room_number"]: r["id"] for r in client.get("/api/records").json()}
+    assert override(client, ids["101"], reason="   ok    ").status_code == 422
+    assert override(client, ids["105"]).status_code == 409
+    assert override(client, 999).status_code == 404
+
+
+def test_exported_issues_never_contain_a_live_formula(client):
+    from openpyxl import load_workbook
+    rows = [("'=1+1", "Office", None, 3, 60)]
+    content = client.post("/api/check-file/issues.xlsx", files={"file": ("x.xlsx", workbook(rows), XLSX)}).content
+    sheet = load_workbook(io.BytesIO(content)).active
+    assert [c.value for c in sheet[1]] == ["Excel row", "Room", "Issue", "Details"]
+    assert all(c.data_type != "f" for row in sheet for c in row)
+
+
+def test_formula_text_is_exported_as_text():
+    from openpyxl import load_workbook
+    from airflow.excel_export import issues_workbook
+    from airflow.excel_import import Issue
+    sheet = load_workbook(io.BytesIO(issues_workbook([Issue(2, "=1+1", "x", "y")]))).active
+    assert (sheet["B2"].value, sheet["B2"].data_type) == ("=1+1", "s")

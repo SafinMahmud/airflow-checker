@@ -47,3 +47,19 @@ CREATE TABLE IF NOT EXISTS import_issues (
     message     text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS import_issues_revision ON import_issues (revision_id);
+
+-- An engineer's decision to overrule the tool. Rows are only ever added, so the history is kept;
+-- the newest row for a room is the one that counts. The tool's own answer is never changed.
+CREATE TABLE IF NOT EXISTS overrides (
+    id           integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    revision_id  integer NOT NULL REFERENCES revisions ON DELETE CASCADE,  -- made while looking at this one
+    room_number  text NOT NULL,
+    decision     text NOT NULL CHECK (decision IN ('pass', 'fail', 'withdrawn')),
+    reason       text NOT NULL,
+    author       text NOT NULL,
+    inputs       jsonb NOT NULL,         -- what the engineer saw; if this changes, review again
+    tool_status  text NOT NULL,
+    calc_version text NOT NULL,
+    created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS overrides_room ON overrides (lower(room_number), id DESC);

@@ -6,16 +6,27 @@ import os
 from collections import Counter
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Response, UploadFile
 from psycopg.errors import UniqueViolation
+from pydantic import BaseModel, StringConstraints
 
 from . import database as db
-from .config import rates_info
+from .config import limits, rates_info
 from .evaluate import evaluate
+from .excel_export import issues_workbook
 from .excel_import import ImportFailed, ImportResult, import_schedule
 
 MAX_UPLOAD_BYTES = 5_000_000
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+class NewOverride(BaseModel):
+    record_id: int
+    decision: Literal["pass", "fail", "withdrawn"]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
+    author: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
 
 
 def saving_allowed() -> bool:
@@ -35,9 +46,15 @@ app = FastAPI(title="Airflow revision checker", lifespan=lifespan)
 
 @app.get("/api/health")
 def health():
+    return {"ok": True}
+
+
+@app.get("/api/settings")
+def settings():
+    """What the screen needs to know before it draws anything."""
     info = rates_info()
-    return {"ok": True, "calc_version": db.calc_version(), "saving_allowed": saving_allowed(),
-            "rates": {k: info[k] for k in ("standard", "edition", "verified")}}
+    return {"calc_version": db.calc_version(), "saving_allowed": saving_allowed(),
+            "rates": info, "limits": limits()}
 
 
 @app.get("/api/revisions")
@@ -104,6 +121,31 @@ def add_revision(file: UploadFile = File(), label: str = Form(min_length=1, max_
     except UniqueViolation as error:
         raise HTTPException(409, "A revision with this label already exists.") from error
     return {"id": revision_id, "rooms": len(imported.rooms), "issues": len(imported.issues)}
+
+
+@app.post("/api/check-file/issues.xlsx")
+def export_issues(file: UploadFile = File()):
+    return Response(issues_workbook(_read_upload(file).issues), media_type=XLSX,
+                    headers={"Content-Disposition": 'attachment; filename="issues.xlsx"'})
+
+
+@app.get("/api/overrides")
+def overrides():
+    with db.connect() as conn:
+        return db.list_overrides(conn)
+
+
+@app.post("/api/overrides", status_code=201)
+def add_override(new: NewOverride):
+    if not saving_allowed():
+        raise HTTPException(403, "Saving is switched off on this server.")
+    with db.connect() as conn:
+        found = db.get_record(conn, new.record_id)
+        if not found:
+            raise HTTPException(404, "No such record.")
+        if db.is_duplicated(conn, found):
+            raise HTTPException(409, "This room number is used twice in the file. Fix that before overriding.")
+        return db.add_override(conn, found, new.decision, new.reason, new.author)
 
 
 def _read_upload(file: UploadFile) -> ImportResult:

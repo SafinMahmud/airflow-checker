@@ -30,6 +30,7 @@ HEADERS = {
     "design": ["outdoor air", "design oa", "oa airflow", "outdoor airflow", "oa"],
     "ez": ["ez", "air distribution effectiveness"],
 }
+LABELS = {"area": "Area", "people": "People", "design": "Outdoor airflow", "ez": "Ez"}   # used in messages
 REQUIRED = ["number", "room_type", "area", "people", "design"]
 UNITS = {
     "ft2": "ft2", "ft²": "ft2", "sq ft": "ft2", "sqft": "ft2", "sf": "ft2",
@@ -143,7 +144,7 @@ def import_schedule(file: str | Path | BinaryIO, mapping: dict[str, str] | None 
     for name, default in (("area", "ft2"), ("design", "cfm")):
         if name not in units:
             units[name] = default
-            issues.append(Issue(None, "", "unit_assumed", f'No unit in the "{name}" header, so {default} was assumed.'))
+            issues.append(Issue(None, "", "unit_assumed", f'No unit in the {LABELS[name].lower()} column heading, so {default} was assumed.'))
         elif units[name] not in ALLOWED_UNITS[name]:
             raise ImportFailed(f'The "{name}" column has the wrong kind of unit: {units[name]}')
 
@@ -182,26 +183,26 @@ def _read_row(row_number, row, columns, units, issues) -> Room | None:
         value, suffix, bad = _parse_number(raw)
         unit = units.get(name)
         if bad:
-            problem(f"unreadable_{name}", f'{name}: "{_text(raw)}" {bad}.')
+            problem(f"unreadable_{name}", f'{LABELS[name]} "{_text(raw)}" {bad}.')
         elif suffix and name in ALLOWED_UNITS:
             cell_unit = UNITS.get(suffix.rstrip("."))
             if cell_unit in ALLOWED_UNITS[name]:
                 if cell_unit != unit:           # the cell's own unit wins; note it, do not block
                     issues.append(Issue(row_number, number, "unit_differs",
-                                        f"{name} is in {cell_unit}, but the column is in {unit}. It was converted."))
+                                        f"{LABELS[name]} is in {cell_unit}, but the column is in {unit}. It was converted."))
                 unit = cell_unit
             else:
-                problem(f"unknown_unit_{name}", f'{name}: unit "{suffix}" is not recognised.')
+                problem(f"unknown_unit_{name}", f'{LABELS[name]} has the unit "{suffix}", which is not recognised.')
                 value = None
         elif suffix and not (name == "people" and suffix in ("people", "ppl", "persons")):
-            problem(f"unreadable_{name}", f'{name}: "{_text(raw)}" is not a plain number.')
+            problem(f"unreadable_{name}", f'{LABELS[name]} "{_text(raw)}" is not a plain number.')
             value = None
         values[name] = value
         if name in columns:
             sources[name] = Source(f"{get_column_letter(columns[name] + 1)}{row_number}", raw, unit)
             optional = name == "ez" or (name == "people" and not needs_people)
             if value is None and raw is None and not optional:
-                issues.append(Issue(row_number, number, f"empty_{name}", f"{name} is empty."))
+                issues.append(Issue(row_number, number, f"empty_{name}", f"{LABELS[name]} is empty."))
         values[name + "_unit"] = unit
 
     return Room(

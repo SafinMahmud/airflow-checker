@@ -133,3 +133,23 @@ def revision_exists(conn, revision_id: int) -> bool:
 def compare(conn, old_id: int, new_id: int) -> list[dict]:
     return conn.execute((SQL / "compare.sql").read_text(),
                         {"old": old_id, "new": new_id, "tolerance": limits()["change_tolerance"]}).fetchall()
+
+
+def is_duplicated(conn, record: dict) -> bool:
+    return conn.execute("SELECT count(*) AS n FROM room_revisions WHERE revision_id = %s AND lower(room_number) = lower(%s)",
+                        (record["revision_id"], record["room_number"])).fetchone()["n"] > 1
+
+
+def add_override(conn, record: dict, decision: str, reason: str, author: str) -> dict:
+    inputs = {k: record[k] for k in ("room_type", "area_ft2", "people", "design_cfm", "ez")}
+    return conn.execute("""
+        INSERT INTO overrides (revision_id, room_number, decision, reason, author, inputs, tool_status, calc_version)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING *""",
+        (record["revision_id"], record["room_number"], decision, reason, author, Jsonb(inputs),
+         record["status"], record["calc_version"])).fetchone()
+
+
+def list_overrides(conn) -> list[dict]:
+    """The newest decision for each room. frontend/src/overrides.ts works out if it still applies."""
+    return conn.execute("SELECT DISTINCT ON (lower(room_number)) * FROM overrides "
+                        "ORDER BY lower(room_number), id DESC").fetchall()

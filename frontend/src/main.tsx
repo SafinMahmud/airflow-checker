@@ -1,0 +1,12 @@
+import '@fontsource/barlow/400.css'
+import '@fontsource/barlow/600.css'
+import '@fontsource/barlow-semi-condensed/400.css'
+import '@fontsource/barlow-semi-condensed/500.css'
+import '@fontsource/barlow-semi-condensed/600.css'
+import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
+import { createRoot } from 'react-dom/client'
+import App from './App'
+import './styles.css'
+
+ModuleRegistry.registerModules([AllCommunityModule])
+createRoot(document.getElementById('root')!).render(<App />)
