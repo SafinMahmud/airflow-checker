@@ -33,6 +33,10 @@ The API can be tried on its own at http://localhost:8000/docs.
     TEST_DATABASE_URL=postgresql://airflow:airflow@localhost:5433/airflow_test python -m pytest
     cd ../frontend && npm test
 
+## Files to try
+
+`samples/rev_11.xlsx` is the next revision of the sample building. Upload it on the "Check a file" screen.
+
 ## Useful commands
 
     python -m airflow.cli room ../data/rev_02.xlsx 1001     # explain one room

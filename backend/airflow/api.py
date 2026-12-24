@@ -9,6 +9,7 @@ from dataclasses import asdict
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi.middleware.gzip import GZipMiddleware
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, StringConstraints
 
@@ -42,6 +43,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Airflow revision checker", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)   # the room list shrinks from 4.5 to 0.5 MB
 
 
 @app.get("/api/health")
